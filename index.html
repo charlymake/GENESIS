@@ -229,6 +229,9 @@
   .hist-table th,.hist-table td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
   .hist-table thead th{font-size:11.5px;font-weight:800;color:var(--black);border-bottom:2px solid var(--black)}
   .hist-table td.num{font-variant-numeric:tabular-nums}
+  .hist-table tr.pago td{background:#f1f1f3}
+  .hist-table tr.pago td.paga b{display:block;font-weight:800;color:var(--black)}
+  .hist-table tr.pago td.paga span{display:block;font-size:11px;color:var(--gray);font-weight:600}
 
   /* Inicio: inventario por tienda (mismo indicador que la app de Inventario) */
   :root{ --inv-de-linea:#1c1917; --inv-excedente:#eda100; --inv-liquidacion:#1baf7a; --inv-recibir:#4a3aa7; --inv-comprar:#e34948; }
@@ -1535,9 +1538,36 @@
         }
       }
 
+      // Días de pago: cada viernes se paga la semana anterior (viernes a jueves)
+      const dia0 = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+      const inicioSemana = d => { const x = dia0(d); x.setDate(x.getDate() - (x.getDay() - 5 + 7) % 7); return x; };
+      const fmtDM = d => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '');
+      function pagosPorDia(){
+        const pagos = new Map(); // "workerId|aaaa-mm-dd del viernes de pago" → { total, ini, fin, worker_id, worker_name, dia }
+        sesiones.forEach(s => {
+          if (s.nomina == null) return;
+          const ini = inicioSemana(s.fecha), dia = new Date(ini); dia.setDate(dia.getDate() + 7);
+          const k = `${s.worker_id}|${dia.toDateString()}`;
+          const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
+          const p = pagos.get(k);
+          if (!p || s.nomina > p.total) pagos.set(k, { total: s.nomina, ini, fin, worker_id: s.worker_id, worker_name: s.worker_name, dia });
+        });
+        return pagos;
+      }
+
       function pintarTabla(){
         const now = new Date();
-        const filtradas = sesiones.filter(s => {
+        const pagos = pagosPorDia();
+        // Si alguien no trabajó el viernes de pago, se agrega un renglón solo con su pago
+        const filas = sesiones.slice();
+        const hoy = dia0(now);
+        pagos.forEach(p => {
+          if (p.dia > hoy) return;
+          const hay = sesiones.some(s => s.worker_id === p.worker_id && dia0(s.fecha).getTime() === p.dia.getTime());
+          if (!hay) { const f = new Date(p.dia); f.setHours(12); filas.push({ worker_id: p.worker_id, worker_name: p.worker_name, fecha: f.toISOString(), soloPago: true }); }
+        });
+        filas.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+        const filtradas = filas.filter(s => {
           const d = new Date(s.fecha);
           if (rango === 'today') return d.toDateString() === now.toDateString();
           if (rango === 'week') return (now - d) / 86400000 <= 7;
@@ -1550,21 +1580,32 @@
           return true;
         });
         const totalHoras = filtradas.reduce((s, x) => s + (x.horas || 0), 0);
+        const turnos = filtradas.filter(x => !x.soloPago).length;
+        const celdaPago = s => {
+          const p = pagos.get(`${s.worker_id}|${dia0(s.fecha).toDateString()}`);
+          return p ? `<b>${fmtDinero(p.total)}</b><span>semana ${fmtDM(p.ini)} – ${fmtDM(p.fin)}</span>` : '—';
+        };
         $('histArea').innerHTML = `
           <div style="background:var(--off);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px">
             <div><div class="muted" style="font-size:11px;font-weight:800;text-transform:uppercase">Horas totales</div><div style="font-size:18px;font-weight:800">${fmtHoras(totalHoras)}</div></div>
-            <div class="muted">${filtradas.length} turno(s)</div>
+            <div class="muted">${turnos} turno(s)</div>
           </div>
           ${filtradas.length ? `<div class="hist-table-wrap"><table class="hist-table"><thead><tr><th>Fecha</th><th>Colaborador</th><th>Entrada</th><th>Salida</th><th>Horas</th><th>Nómina</th></tr></thead><tbody>
-            ${filtradas.map(s => `<tr>
+            ${filtradas.map(s => {
+              const viernes = new Date(s.fecha).getDay() === 5;
+              if (s.soloPago) return `<tr class="pago">
+                <td>${fmtFechaCorta(s.fecha)}</td><td>${esc(s.worker_name)}</td>
+                <td colspan="3" class="muted">Día de pago (no trabajó)</td>
+                <td class="num paga">${celdaPago(s)}</td></tr>`;
+              return `<tr${viernes ? ' class="pago"' : ''}>
               <td>${fmtFechaCorta(s.fecha)}</td><td>${esc(s.worker_name)}</td>
               <td>${s.entrada ? fmtHoraCorta(s.entrada) : '—'}</td>
               <td>${s.salida ? fmtHoraCorta(s.salida) : (s.estado === 'abierta' ? '<span class="pill open">en curso</span>' : '—')}</td>
               <td class="num">${s.estado === 'incompleta' ? '<span class="pill off">incompleto</span>' : fmtHoras(s.horas)}</td>
-              <td class="num">${fmtDinero(s.nomina)}</td>
-            </tr>`).join('')}
+              <td class="num${viernes ? ' paga' : ''}">${viernes ? celdaPago(s) : ''}</td>
+            </tr>`; }).join('')}
           </tbody></table></div>` : '<div class="placeholder">No hay registros en este periodo.</div>'}
-          <div class="muted" style="margin-top:12px;font-size:12px">La columna Nómina es acumulada: en cada turno muestra el pago correspondiente a las horas trabajadas hasta ese punto de la semana (regla de 3 contra las horas programadas).</div>
+          <div class="muted" style="margin-top:12px;font-size:12px">Los renglones en gris son los viernes, días de pago. La Nómina muestra el total a pagar ese día: la semana anterior completa, de viernes a jueves (regla de 3 contra las horas programadas).</div>
         `;
       }
 
