@@ -483,11 +483,7 @@
     { id:'personal', label:'Personal', icon:'users', children:[
       { id:'per-lista', label:'Lista de personal' },
       { id:'per-historial', label:'Historial y nómina' },
-    ]},
-    { id:'catalogos', label:'Catálogos', icon:'book', children:[
       { id:'cat-empleados', label:'Empleados' },
-      { id:'cat-puestos', label:'Puestos' },
-      { id:'cat-departamentos', label:'Departamentos' },
     ]},
     { id:'reportes', label:'Reportes', icon:'chart' },
     { sep:true },
@@ -1363,7 +1359,7 @@
         const { semana, personal } = await api('personal_resumen');
         if (!personal.length) {
           el.innerHTML = `<div class="panel"><div class="panel-title">LISTA DE PERSONAL</div>
-            <div class="placeholder">Aún no hay personal registrado. Agrégalo en <button class="link" id="goCat">Catálogos › Empleados</button>.</div></div>`;
+            <div class="placeholder">Aún no hay personal registrado. Agrégalo en <button class="link" id="goCat">Personal › Empleados</button>.</div></div>`;
           $('goCat').onclick = () => go('cat-empleados');
           return;
         }
@@ -1400,7 +1396,7 @@
             <div class="org-head"><div class="org-name">${esc(nombre)}</div><div class="org-count">${gente.length} persona${gente.length === 1 ? '' : 's'}</div></div>
             ${sinTienda ? '' : `<div class="org-boss">${jefes.length
               ? jefes.map(j => `<div style="width:100%;max-width:340px"><div class="org-role">Jefe de tienda</div>${tarjeta(j)}</div>`).join('')
-              : `<div class="per-card vacante"><div class="org-role">Jefe de tienda</div>Sin asignar. En <button class="link" data-link>Catálogos › Empleados</button> pon “Jefe de tienda” en el puesto de quien corresponda.</div>`}</div>
+              : `<div class="per-card vacante"><div class="org-role">Jefe de tienda</div>Sin asignar. En <button class="link" data-link>Personal › Empleados</button> pon “Jefe de tienda” en el puesto de quien corresponda.</div>`}</div>
             ${equipo.length ? '<div class="org-link"></div>' : ''}`}
             ${equipo.length ? `<div class="${sinTienda ? '' : 'org-team'}">${sinTienda ? '' : '<div class="org-team-label">Equipo</div>'}<div class="per-grid">${equipo.map(tarjeta).join('')}</div></div>` : ''}
           </section>`;
