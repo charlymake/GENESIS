@@ -201,6 +201,25 @@
   .per-card .pc-nums{display:flex;gap:18px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   .per-card .pc-num b{display:block;font-size:16px;color:var(--black)}
   .per-card .pc-num span{font-size:11px;color:var(--gray);font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+  /* Matriz por tienda: jefe arriba, equipo debajo */
+  .org{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;background:var(--off)}
+  .org-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .org-name{font-size:15px;font-weight:800;letter-spacing:.4px;color:var(--black);text-transform:uppercase}
+  .org-count{font-size:12px;color:var(--gray);font-weight:700}
+  .org-boss{display:flex;justify-content:center}
+  .org-boss .per-card{width:100%;max-width:340px;background:var(--white);border:2px solid var(--petrol)}
+  .org-boss .per-card.vacante{border-style:dashed;border-color:#b9c4d4;text-align:center;color:var(--gray);font-size:13px}
+  .org-role{font-size:10.5px;font-weight:800;letter-spacing:.6px;color:var(--petrol);text-transform:uppercase;margin-bottom:6px}
+  .org-link{width:2px;height:22px;background:#b9c4d4;margin:0 auto}
+  .org-team{position:relative;border-top:2px solid #b9c4d4;padding-top:16px}
+  .org-team .per-card{background:var(--white)}
+  .org-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .org-tab{border:1px solid #d9d9dd;background:var(--white);color:var(--black);border-radius:99px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
+  .org-tab:hover{border-color:#9a9aa0}
+  .org-tab span{color:var(--gray);font-weight:600;margin-left:4px}
+  .org-tab.on{background:var(--black);border-color:var(--black);color:var(--white)}
+  .org-tab.on span{color:#c9c9ce}
+  .org-team-label{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--off);padding:0 10px;font-size:10.5px;font-weight:800;letter-spacing:.6px;color:var(--gray);text-transform:uppercase}
   .per-card .pc-link{font-size:12px;color:var(--petrol);font-weight:700;margin-top:10px;display:inline-block}
   .filter-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
   .filter-row select{padding:9px 12px;border:1px solid #d9d9dd;border-radius:8px;font:inherit;font-size:13px;background:var(--white)}
@@ -1239,7 +1258,8 @@
         <form class="t-form" id="empForm" autocomplete="off">
           <input type="hidden" id="eId">
           <label>Nombre *<input id="eNombre" maxlength="150" required></label>
-          <label>Puesto<input id="ePuesto" maxlength="80" placeholder="Ej. Asesora de ventas"></label>
+          <label>Puesto<input id="ePuesto" maxlength="80" placeholder="Ej. Jefe de tienda, Auxiliar" list="ePuestosSug"></label>
+          <datalist id="ePuestosSug"><option value="Jefe de tienda"><option value="Auxiliar"><option value="Asesora de ventas"></datalist>
           <label>Tienda
             <select id="eTienda" style="padding:9px 12px;border:1px solid #d9d9dd;border-radius:8px;font:inherit;font-size:14px;width:100%;color:var(--black);background:var(--white)">
               <option value="">— Selecciona la tienda —</option>
@@ -1353,14 +1373,10 @@
         }
         const parseWeekKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
         const weekLabel = semana ? `${parseWeekKey(semana.inicio).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' })} – ${parseWeekKey(semana.fin).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' })}` : '';
-        el.innerHTML = `<div class="panel">
-          <div class="panel-title">LISTA DE PERSONAL</div>
-          <div class="muted" style="margin-bottom:14px">Horas y nómina de la semana actual${weekLabel ? ` (${weekLabel}, viernes a jueves)` : ''}, según el checador.</div>
-          <div class="per-grid">
-            ${personal.map(p => `<div class="per-card">
+        const tarjeta = p => `<div class="per-card">
               <div class="pc-head">
                 <div><div class="pc-name">${esc(p.nombre)}</div>
-                <div class="pc-sub">${[p.puesto, p.tienda_nombre || p.departamento].filter(Boolean).map(esc).join(' · ') || 'Sin puesto ni tienda'}</div></div>
+                <div class="pc-sub">${esc(p.puesto || 'Sin puesto')}</div></div>
                 <span class="pill ${p.activo === false ? 'off' : 'ok'}">${p.activo === false ? 'Inactivo' : 'Activo'}</span>
               </div>
               ${(p.telefono || p.correo) ? `<div class="pc-sub">${[p.telefono, p.correo].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
@@ -1369,10 +1385,49 @@
                 <div class="pc-num"><span>Horas semana</span><b>${fmtHoras(p.horas)}</b>${p.en_curso ? '<span class="pill open" style="margin-top:4px">en curso</span>' : ''}</div>
                 <div class="pc-num"><span>Nómina semana</span><b>${fmtDinero(p.nomina)}</b></div>
               </div>` : `<div class="muted" style="margin-top:12px">Sin vincular al checador — sin horas ni nómina. <button class="link" data-link="${p.id}">Vincular</button></div>`}
-            </div>`).join('')}
-          </div>
-        </div>`;
-        el.querySelectorAll('[data-link]').forEach(b => b.onclick = () => go('cat-empleados'));
+            </div>`;
+
+        // Matrices: una por tienda; el jefe de tienda arriba y su equipo debajo
+        const esJefe = p => /\b(jef[ea]|gerente|encargad[oa])\b/i.test(p.puesto || '');
+        const grupos = new Map();
+        personal.forEach(p => {
+          const k = p.tienda_nombre || p.departamento || 'Sin tienda asignada';
+          if (!grupos.has(k)) grupos.set(k, []);
+          grupos.get(k).push(p);
+        });
+        const orden = [...grupos.keys()].sort((a, b) => (a === 'Sin tienda asignada') - (b === 'Sin tienda asignada') || a.localeCompare(b, 'es'));
+        const matriz = nombre => {
+          const gente = grupos.get(nombre).slice().sort((a, b) => (a.activo === false) - (b.activo === false) || a.nombre.localeCompare(b.nombre, 'es'));
+          const jefes = gente.filter(esJefe), equipo = gente.filter(p => !esJefe(p));
+          const sinTienda = nombre === 'Sin tienda asignada';
+          return `<section class="org">
+            <div class="org-head"><div class="org-name">${esc(nombre)}</div><div class="org-count">${gente.length} persona${gente.length === 1 ? '' : 's'}</div></div>
+            ${sinTienda ? '' : `<div class="org-boss">${jefes.length
+              ? jefes.map(j => `<div style="width:100%;max-width:340px"><div class="org-role">Jefe de tienda</div>${tarjeta(j)}</div>`).join('')
+              : `<div class="per-card vacante"><div class="org-role">Jefe de tienda</div>Sin asignar. En <button class="link" data-link>Catálogos › Empleados</button> pon “Jefe de tienda” en el puesto de quien corresponda.</div>`}</div>
+            ${equipo.length ? '<div class="org-link"></div>' : ''}`}
+            ${equipo.length ? `<div class="${sinTienda ? '' : 'org-team'}">${sinTienda ? '' : '<div class="org-team-label">Equipo</div>'}<div class="per-grid">${equipo.map(tarjeta).join('')}</div></div>` : ''}
+          </section>`;
+        };
+
+        // Selector de tienda: "Todas" o una sola (se recuerda la última elegida)
+        let elegida = ls.get('genesis_org_tienda');
+        if (!orden.includes(elegida)) elegida = orden.length === 1 ? orden[0] : '';
+        const pintarMatrices = () => {
+          const vis = elegida ? [elegida] : orden;
+          el.innerHTML = `<div class="panel">
+            <div class="panel-title">LISTA DE PERSONAL</div>
+            <div class="muted" style="margin-bottom:14px">Horas y nómina de la semana actual${weekLabel ? ` (${weekLabel}, viernes a jueves)` : ''}, según el checador.</div>
+            ${orden.length > 1 ? `<div class="org-tabs" role="tablist" aria-label="Tienda">
+              <button type="button" class="org-tab ${elegida ? '' : 'on'}" data-t="" role="tab" aria-selected="${!elegida}">Todas<span>${personal.length}</span></button>
+              ${orden.map(n => `<button type="button" class="org-tab ${n === elegida ? 'on' : ''}" data-t="${esc(n)}" role="tab" aria-selected="${n === elegida}">${esc(n)}<span>${grupos.get(n).length}</span></button>`).join('')}
+            </div>` : ''}
+            ${vis.map(matriz).join('')}
+          </div>`;
+          el.querySelectorAll('.org-tab').forEach(b => b.onclick = () => { elegida = b.dataset.t; ls.set('genesis_org_tienda', elegida); pintarMatrices(); });
+          el.querySelectorAll('[data-link]').forEach(b => b.onclick = () => go('cat-empleados'));
+        };
+        pintarMatrices();
       } catch (e) { fail(el, e); }
     },
 
