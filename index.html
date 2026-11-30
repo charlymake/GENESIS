@@ -251,6 +251,17 @@
   .inv-row .inv-txt{align-self:end;text-align:right;padding-bottom:30px}
   .inv-name{font-size:17px;font-weight:800;color:var(--black)}
   .inv-meta{font-size:12px;color:var(--gray);margin-top:3px}
+  /* Foto del responsable / empleado */
+  .ava{flex:none;border-radius:50%;object-fit:cover;background:#e3e8ef;color:var(--petrol);display:inline-flex;align-items:center;justify-content:center;font-weight:800;overflow:hidden}
+  .inv-resp{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:10px 0 6px}
+  .inv-resp .ava{width:64px;height:64px;font-size:22px;box-shadow:0 0 0 2px var(--white),0 0 0 3px #c9d3e0}
+  .inv-resp-name{font-size:13px;font-weight:700;color:var(--black);line-height:1.2}
+  .inv-resp-role{font-size:10.5px;font-weight:800;letter-spacing:.5px;color:var(--gray);text-transform:uppercase}
+  .pc-who{display:flex;align-items:center;gap:10px;min-width:0}
+  .pc-who .ava{width:42px;height:42px;font-size:15px}
+  .foto-box{display:flex;align-items:center;gap:14px}
+  .foto-box .ava{width:72px;height:72px;font-size:24px;border:1px dashed #b9c4d4}
+  .foto-acts{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
   .inv-actions{margin-top:10px;display:flex;gap:14px;flex-wrap:wrap}
   .inv-bars{display:flex;gap:20px;align-items:flex-end}
   .inv-col{display:flex;flex-direction:column;align-items:center;gap:6px;width:124px}
@@ -468,6 +479,8 @@
     users:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14c2.8 0 5 2.2 5 5"/>',
     book:'<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>',
     cake:'<path d="M4 20h16v-7H4z"/><path d="M4 15c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 4 0"/><path d="M12 13V9"/><path d="M12 6.5c.8-.8.8-1.7 0-2.5-.8.8-.8 1.7 0 2.5z"/>',
+    truck:'<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    boxes:'<path d="M3 13h8v7H3zM13 13h8v7h-8zM8 4h8v7H8z"/>',
     chart:'<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
     ai:'<rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9.5" cy="13" r="1.2"/><circle cx="14.5" cy="13" r="1.2"/><path d="M2 12v3M22 12v3"/>',
     gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
@@ -485,6 +498,8 @@
       { id:'per-historial', label:'Historial y nómina' },
       { id:'cat-empleados', label:'Empleados' },
     ]},
+    { id:'logistica', label:'Logística', icon:'truck' },
+    { id:'mayoreo', label:'Mayoreo', icon:'boxes' },
     { id:'reportes', label:'Reportes', icon:'chart' },
     { sep:true },
     { id:'config', label:'Configuración', icon:'gear' },
@@ -668,6 +683,39 @@
 
   let EMPLEADOS = null;
   async function getEmpleados(force){ if (!EMPLEADOS || force) { const { empleados = [] } = await api('empleados_listar'); EMPLEADOS = empleados; } return EMPLEADOS; }
+
+  // Foto (o iniciales si no tiene) de una persona
+  const iniciales = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase() || '?';
+  const fotoOk = f => typeof f === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(f);
+  const avatar = (nombre, foto) => fotoOk(foto)
+    ? `<img class="ava" src="${foto}" alt="${esc(nombre)}">`
+    : `<span class="ava" aria-hidden="true">${esc(iniciales(nombre))}</span>`;
+  // Reduce la imagen elegida a un cuadrado de 320 px (JPEG) para guardarla ligera
+  function prepararFoto(file){
+    return new Promise((ok, mal) => {
+      if (!file || !/^image\//.test(file.type)) return mal(new Error('Elige una imagen (JPG o PNG).'));
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const L = 320, c = document.createElement('canvas'); c.width = c.height = L;
+        const lado = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - lado) / 2, sy = (img.naturalHeight - lado) / 2;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, L, L);
+        g.drawImage(img, sx, sy, lado, lado, 0, 0, L, L);
+        URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo leer la imagen.')); };
+      img.src = url;
+    });
+  }
+  // Empleado que corresponde al responsable de una tienda: por nombre (primero en esa tienda); si no, el jefe de tienda
+  const normNom = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const esJefePuesto = p => /\b(jef[ea]|gerente|encargad[oa])\b/i.test(p || '');
+  function responsableDe(t, empleados){
+    const r = normNom(t.responsable), act = empleados.filter(e => e.activo !== false);
+    const porNombre = r && (act.find(e => e.tienda_id === t.id && normNom(e.nombre) === r) || act.find(e => normNom(e.nombre) === r)
+      || act.find(e => e.tienda_id === t.id && (normNom(e.nombre).startsWith(r) || r.startsWith(normNom(e.nombre)))));
+    return porNombre || act.find(e => e.tienda_id === t.id && esJefePuesto(e.puesto)) || null;
+  }
   let CHECADOR_WORKERS = null;
   async function getChecadorWorkers(force){ if (!CHECADOR_WORKERS || force) { const { workers = [] } = await api('checador_workers_listar'); CHECADOR_WORKERS = workers; } return CHECADOR_WORKERS; }
 
@@ -1017,6 +1065,7 @@
       loading(el);
       let tiendas;
       try { tiendas = await getTiendas(true); } catch (e) { return fail(el, e); }
+      const emps = await getEmpleados(true).catch(() => []);
       if (!tiendas.length) {
         el.innerHTML = `<div class="placeholder">Aún no hay tiendas. Agrégalas en <button class="link" id="goConfig">Configuración</button>.</div>`;
         $('goConfig').onclick = () => go('config');
@@ -1067,7 +1116,8 @@
               return `<div class="inv-row">
                 <div class="inv-txt">
                   <div class="inv-name">${esc(t.nombre)}</div>
-                  ${t.responsable ? `<div class="inv-meta">Resp.: ${esc(t.responsable)}</div>` : ''}
+                  ${(() => { const e = responsableDe(t, emps), nom = t.responsable || (e && e.nombre);
+                    return nom ? `<div class="inv-resp">${avatar(nom, e && e.foto)}<div><div class="inv-resp-role">Responsable</div><div class="inv-resp-name">${esc(nom)}</div></div></div>` : ''; })()}
                   <div class="inv-meta">${inv ? `Corte: ${esc(fmtFechaLarga(t.inventario_fecha))}` : 'Sin corte de inventario'}</div>
                   
                 </div>
@@ -1249,6 +1299,14 @@
         <div class="panel-title" id="eTitle">EMPLEADOS</div>
         <form class="t-form" id="empForm" autocomplete="off">
           <input type="hidden" id="eId">
+          <div class="span2 foto-box">
+            <span id="eFotoPrev"><span class="ava" aria-hidden="true">+</span></span>
+            <div class="foto-acts">
+              <button class="btn-light" id="eFotoBtn" type="button">Agregar foto</button>
+              <button class="link danger" id="eFotoDel" type="button" hidden>Quitar foto</button>
+              <input id="eFoto" type="file" accept="image/*" hidden>
+            </div>
+          </div>
           <label>Nombre *<input id="eNombre" maxlength="150" required></label>
           <label>Puesto<input id="ePuesto" maxlength="80" placeholder="Ej. Jefe de tienda, Auxiliar" list="ePuestosSug"></label>
           <datalist id="ePuestosSug"><option value="Jefe de tienda"><option value="Auxiliar"><option value="Asesora de ventas"></datalist>
@@ -1276,7 +1334,23 @@
         <div id="eLista"></div>
       </div>`;
 
+      // Foto: undefined = sin cambios, texto = nueva foto, null = quitarla
+      let fotoNueva;
+      const verFoto = (foto, nombre) => {
+        $('eFotoPrev').innerHTML = fotoOk(foto) ? avatar(nombre || '', foto) : '<span class="ava" aria-hidden="true">+</span>';
+        $('eFotoBtn').textContent = fotoOk(foto) ? 'Cambiar foto' : 'Agregar foto';
+        $('eFotoDel').hidden = !fotoOk(foto);
+      };
+      $('eFotoBtn').onclick = () => $('eFoto').click();
+      $('eFoto').onchange = async ev => {
+        const f = ev.target.files[0]; ev.target.value = '';
+        if (!f) return;
+        try { fotoNueva = await prepararFoto(f); verFoto(fotoNueva, $('eNombre').value); $('eMsg').textContent = ''; }
+        catch (e) { $('eMsg').textContent = e.message; }
+      };
+      $('eFotoDel').onclick = () => { fotoNueva = null; verFoto(null); };
       const limpiar = () => {
+        fotoNueva = undefined; verFoto(null);
         $('empForm').reset(); $('eId').value = ''; $('eActivo').checked = true; $('eTienda').value = '';
         $('eAdd').textContent = 'Agregar'; $('eCancel').hidden = true; $('eTitle').textContent = 'EMPLEADOS';
       };
@@ -1305,12 +1379,13 @@
           $('eLista').innerHTML = empleados.length ? `<ul class="t-list">${empleados.map(e => {
             const w = workers.find(x => x.id === e.worker_id);
             return `<li><div>
+              <div class="pc-who">${avatar(e.nombre, e.foto)}<div>
               <div class="st-name">${esc(e.nombre)} ${e.activo === false ? '<span class="pill off">Inactivo</span>' : ''}</div>
               <div class="st-sub">${[e.puesto, nomTienda(e.tienda_id)].filter(Boolean).map(esc).join(' · ') || 'Sin puesto ni tienda'}</div>
               ${(e.telefono || e.correo) ? `<div class="st-sub">${[e.telefono, e.correo].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
               ${e.fecha_ingreso ? `<div class="st-sub">Ingreso: ${fmtFechaCorta(e.fecha_ingreso)} · Antigüedad: ${fmtAntiguedad(e.fecha_ingreso)}</div>` : ''}
               <div class="st-sub">${w ? `Vinculado al checador: <strong>${esc(w.name)}</strong>` : 'No vinculado al checador — sin horas ni nómina'}</div>
-            </div>
+            </div></div></div>
             <div class="row-actions"><button class="link" data-ed="${e.id}">Editar</button><button class="link danger" data-del="${e.id}">Quitar</button></div></li>`;
           }).join('')}</ul>`
             : '<div class="placeholder">Aún no hay empleados. Al agregar uno nuevo puedes vincularlo con un trabajador del checador para ver sus horas y nómina en Personal › Lista de personal.</div>';
@@ -1321,6 +1396,7 @@
             $('eTienda').value = e.tienda_id || ''; $('eTel').value = e.telefono || ''; $('eCorreo').value = e.correo || '';
             $('eIngreso').value = e.fecha_ingreso || ''; $('eNac').value = e.fecha_nacimiento || '';
             $('eActivo').checked = e.activo !== false;
+            fotoNueva = undefined; verFoto(e.foto, e.nombre);
             llenarWorkers(empleados, workers, e.worker_id || '');
             $('eAdd').textContent = 'Guardar cambios'; $('eCancel').hidden = false; $('eTitle').textContent = 'EDITAR EMPLEADO';
             $('eNombre').focus(); el.scrollIntoView({ behavior: 'smooth' });
@@ -1344,6 +1420,7 @@
             tienda_id: $('eTienda').value || null, telefono: $('eTel').value, correo: $('eCorreo').value,
             fecha_ingreso: $('eIngreso').value || null, fecha_nacimiento: $('eNac').value || null,
             activo: $('eActivo').checked, worker_id: $('eWorker').value || null,
+            ...(fotoNueva !== undefined ? { foto: fotoNueva } : {}),
           } });
           limpiar(); $('eNombre').focus(); pintar(true);
         } catch (e) { $('eMsg').textContent = e.message; }
@@ -1367,8 +1444,8 @@
         const weekLabel = semana ? `${parseWeekKey(semana.inicio).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' })} – ${parseWeekKey(semana.fin).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' })}` : '';
         const tarjeta = p => `<div class="per-card">
               <div class="pc-head">
-                <div><div class="pc-name">${esc(p.nombre)}</div>
-                <div class="pc-sub">${esc(p.puesto || 'Sin puesto')}</div></div>
+                <div class="pc-who">${avatar(p.nombre, p.foto)}<div><div class="pc-name">${esc(p.nombre)}</div>
+                <div class="pc-sub">${esc(p.puesto || 'Sin puesto')}</div></div></div>
                 <span class="pill ${p.activo === false ? 'off' : 'ok'}">${p.activo === false ? 'Inactivo' : 'Activo'}</span>
               </div>
               ${(p.telefono || p.correo) ? `<div class="pc-sub">${[p.telefono, p.correo].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
@@ -1380,7 +1457,7 @@
             </div>`;
 
         // Matrices: una por tienda; el jefe de tienda arriba y su equipo debajo
-        const esJefe = p => /\b(jef[ea]|gerente|encargad[oa])\b/i.test(p.puesto || '');
+        const esJefe = p => esJefePuesto(p.puesto);
         const grupos = new Map();
         personal.forEach(p => {
           const k = p.tienda_nombre || p.departamento || 'Sin tienda asignada';
