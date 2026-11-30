@@ -235,28 +235,6 @@
 
   /* Inicio: inventario por tienda (mismo indicador que la app de Inventario) */
   :root{ --inv-de-linea:#1c1917; --inv-excedente:#eda100; --inv-liquidacion:#1baf7a; --inv-recibir:#4a3aa7; --inv-comprar:#e34948; }
-  /* Ranking de ventas por tienda */
-  .rk{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
-  .rk-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-  .rk-ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .rk-ctrl select{padding:8px 12px;border:1px solid #d9d9dd;border-radius:99px;font:inherit;font-size:13px;font-weight:700;background:var(--white)}
-  .rk-list{display:flex;flex-direction:column;gap:8px}
-  .rk-row{display:grid;grid-template-columns:44px minmax(140px,220px) minmax(0,1fr) auto;align-items:center;gap:14px;padding:8px 10px;border-radius:10px}
-  .rk-row:nth-child(-n+3){background:var(--off)}
-  .rk-pos{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;background:#e9edf3;color:var(--black)}
-  .rk-row:nth-child(1) .rk-pos{background:var(--black);color:var(--white)}
-  .rk-row:nth-child(2) .rk-pos,.rk-row:nth-child(3) .rk-pos{background:var(--petrol);color:var(--white)}
-  .rk-name{font-weight:800;font-size:14px;color:var(--black);line-height:1.2}
-  .rk-sub{font-size:11.5px;color:var(--gray);margin-top:2px}
-  .rk-bar{height:10px;border-radius:99px;background:#eef1f5;overflow:hidden}
-  .rk-bar i{display:block;height:100%;border-radius:99px;background:var(--petrol)}
-  .rk-row:nth-child(1) .rk-bar i{background:var(--black)}
-  .rk-amt{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .rk-amt span{display:block;font-size:11px;color:var(--gray);font-weight:600}
-  .rk-row.sin .rk-pos{background:transparent;border:1px dashed #c9d3e0;color:var(--gray)}
-  .rk-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--gray)}
-  .rk-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 7px;border-radius:99px;background:var(--black);color:var(--white);font-size:11.5px;font-weight:800;margin-right:8px;vertical-align:3px}
-  @media (max-width:640px){ .rk-row{grid-template-columns:36px minmax(0,1fr) auto} .rk-bar{grid-column:2 / -1} }
   .inv-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
   .inv-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:#55555a}
   .inv-legend span{display:inline-flex;align-items:center;gap:6px}
@@ -735,72 +713,6 @@
   // Empleado que corresponde al responsable de una tienda: por nombre (primero en esa tienda); si no, el jefe de tienda
   const normNom = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const esJefePuesto = p => /\b(jef[ea]|gerente|encargad[oa])\b/i.test(p || '');
-  // ===== Ventas por tienda: lectura de Excel/CSV y ranking mensual =====
-  const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  const mesActual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-  const fmtMes = m => { const [y, mm] = m.split('-'); const t = MESES[+mm - 1]; return t[0].toUpperCase() + t.slice(1) + ' ' + y; };
-  const numVenta = v => {
-    if (typeof v === 'number') return isFinite(v) ? v : null;
-    let t = String(v ?? '').replace(/[$\s]/g, '');
-    if (!t) return null;
-    const neg = /^\(.*\)$/.test(t) || t.startsWith('-'); t = t.replace(/[()\-]/g, '');
-    if (/,\d{1,2}$/.test(t) && !/\.\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/,/g, '');
-    const n = parseFloat(t); return isNaN(n) ? null : (neg ? -n : n);
-  };
-  const mesDe = v => {
-    if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}`;
-    if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400000)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; }
-    const t = String(v ?? '').trim(); let m;
-    if ((m = t.match(/^(\d{4})[-\/](\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, '0')}`;
-    if ((m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}`; } // dd/mm/aaaa
-    const i = MESES.findIndex(x => normNom(t).includes(x)); const y = t.match(/\d{4}/);
-    if (i >= 0 && y) return `${y[0]}-${String(i + 1).padStart(2, '0')}`;
-    return null;
-  };
-  function tiendaPorNombre(nombre, tiendas){
-    const n = normNom(nombre).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!n) return null;
-    const lim = t => normNom(t.nombre).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-    return tiendas.find(t => lim(t) === n) || tiendas.find(t => lim(t).includes(n) || n.includes(lim(t)))
-      || tiendas.find(t => lim(t).split(' ')[0].length > 3 && n.split(' ').includes(lim(t).split(' ')[0])) || null;
-  }
-  // Acepta: (a) columnas Tienda + Venta [+ Fecha], o (b) una columna por tienda con sus ventas
-  async function leerVentas(file, tiendas, mesElegido){
-    if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revisa tu conexión y vuelve a intentar.');
-    const esCsv = /\.(csv|txt)$/i.test(file.name); // en CSV las fechas se leen como texto (dd/mm/aaaa)
-    const wb = XLSX.read(await file.arrayBuffer(), esCsv ? { type: 'array', raw: true } : { type: 'array', cellDates: true });
-    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-    const esT = h => /tienda|sucursal|store|punto de venta/.test(normNom(h));
-    const esV = h => /venta|total|importe|monto|vendido/.test(normNom(h)) && !/cantidad|piezas|unidades|tickets?/.test(normNom(h));
-    const esF = h => /fecha|dia|mes|periodo/.test(normNom(h));
-    const suma = new Map(), noRec = new Set(); let filasLeidas = 0;
-    const sumar = (mes, t, v) => { const k = mes + '|' + t.id; suma.set(k, (suma.get(k) || 0) + v); };
-    for (let r = 0; r < Math.min(aoa.length, 15); r++) {
-      const h = aoa[r].map(x => String(x));
-      const cT = h.findIndex(esT), cV = h.findIndex(esV), cF = h.findIndex(esF);
-      const colsTienda = h.map((x, i) => [i, x && !esF(x) ? tiendaPorNombre(x, tiendas) : null]).filter(([, t]) => t);
-      if (cT >= 0 && cV >= 0) {
-        aoa.slice(r + 1).forEach(f => {
-          const v = numVenta(f[cV]); if (v == null || String(f[cT]).trim() === '') return;
-          if (/^total/.test(normNom(f[cT]))) return;
-          const t = tiendaPorNombre(f[cT], tiendas); if (!t) { noRec.add(String(f[cT]).trim()); return; }
-          sumar((cF >= 0 && mesDe(f[cF])) || mesElegido, t, v); filasLeidas++;
-        });
-        break;
-      }
-      if (colsTienda.length) {
-        aoa.slice(r + 1).forEach(f => {
-          if (cF >= 0 && /^total/.test(normNom(f[cF]))) return;
-          colsTienda.forEach(([i, t]) => { const v = numVenta(f[i]); if (v != null) { sumar((cF >= 0 && mesDe(f[cF])) || mesElegido, t, v); filasLeidas++; } });
-        });
-        break;
-      }
-    }
-    if (!suma.size) throw new Error('No encontré ventas en el archivo. Debe tener una columna "Tienda" y una columna "Venta" (y opcionalmente "Fecha"), o una columna por tienda.');
-    const ventas = [...suma].map(([k, total]) => { const [mes, tienda_id] = k.split('|'); return { mes, tienda_id, total }; });
-    return { ventas, noRec: [...noRec], filasLeidas };
-  }
-
   function responsableDe(t, empleados){
     const r = normNom(t.responsable), act = empleados.filter(e => e.activo !== false);
     const porNombre = r && (act.find(e => e.tienda_id === t.id && normNom(e.nombre) === r) || act.find(e => normNom(e.nombre) === r)
@@ -1157,15 +1069,13 @@
       let tiendas;
       try { tiendas = await getTiendas(true); } catch (e) { return fail(el, e); }
       const emps = await getEmpleados(true).catch(() => []);
-      let ventas = await api('ventas_listar').then(r => r.ventas || []).catch(() => []);
-      let mesRk = ls.get('genesis_rk_mes') || mesActual();
       if (!tiendas.length) {
         el.innerHTML = `<div class="placeholder">Aún no hay tiendas. Agrégalas en <button class="link" id="goConfig">Configuración</button>.</div>`;
         $('goConfig').onclick = () => go('config');
         return;
       }
       // Estructura fija: a la izquierda las barras (se redibujan), a la derecha la lista de productos
-      el.innerHTML = `<section class="rk" id="rkVentas" aria-label="Ranking de ventas"></section><div class="inv-layout"><div id="invLeft"></div><aside class="det" id="detPanel" aria-label="Detalle por producto">${DET_VACIO}</aside></div>`;
+      el.innerHTML = `<div class="inv-layout"><div id="invLeft"></div><aside class="det" id="detPanel" aria-label="Detalle por producto">${DET_VACIO}</aside></div>`;
       detSel = null;
 
       // Acumulado: suma de cada bloque de todas las tiendas con inventario capturado
@@ -1185,64 +1095,10 @@
         </div>`;
       };
 
-      // Posición de cada tienda en el ranking del mes elegido
-      const ranking = () => {
-        const del = new Map(ventas.filter(v => v.mes === mesRk).map(v => [v.tienda_id, +v.total]));
-        const con = tiendas.filter(t => del.has(t.id)).sort((a, b) => del.get(b.id) - del.get(a.id));
-        return { del, con, sin: tiendas.filter(t => !del.has(t.id)) };
-      };
-      const pintarRanking = () => {
-        const { del, con, sin } = ranking();
-        const total = con.reduce((s, t) => s + del.get(t.id), 0), max = Math.max(1, ...con.map(t => del.get(t.id)));
-        const meses = [...new Set([mesActual(), mesRk, ...ventas.map(v => v.mes)])].sort().reverse();
-        const ult = ventas.filter(v => v.mes === mesRk).map(v => v).sort((a, b) => new Date(b.actualizado) - new Date(a.actualizado))[0];
-        const fila = (t, i) => { const v = del.get(t.id), e = responsableDe(t, emps), nom = t.responsable || (e && e.nombre);
-          return `<div class="rk-row">
-            <div class="rk-pos">${i + 1}</div>
-            <div><div class="rk-name">${esc(t.nombre)}</div>${nom ? `<div class="rk-sub">${esc(nom)}</div>` : ''}</div>
-            <div class="rk-bar"><i style="width:${Math.max(2, v / max * 100).toFixed(1)}%"></i></div>
-            <div class="rk-amt">${fmtDinero(v)}<span>${total ? (v / total * 100).toFixed(1) : '0.0'}% del total</span></div>
-          </div>`; };
-        $('rkVentas').innerHTML = `
-          <div class="rk-head">
-            <div class="panel-title" style="margin:0">RANKING DE VENTAS</div>
-            <div class="rk-ctrl">
-              <select id="rkMes" aria-label="Mes">${meses.map(m => `<option value="${m}" ${m === mesRk ? 'selected' : ''}>${fmtMes(m)}</option>`).join('')}</select>
-              <button class="btn-light" id="rkSubir" type="button">Subir ventas (Excel/CSV)</button>
-              <input type="file" id="rkArchivo" accept=".xlsx,.xls,.csv" hidden>
-            </div>
-          </div>
-          <div id="rkMsg" class="muted" style="margin-bottom:8px"></div>
-          ${con.length ? `<div class="rk-list">${con.map(fila).join('')}
-            ${sin.map(t => `<div class="rk-row sin"><div class="rk-pos">–</div><div><div class="rk-name">${esc(t.nombre)}</div></div><div class="rk-bar"></div><div class="rk-amt" style="color:var(--gray);font-weight:600">Sin ventas</div></div>`).join('')}
-          </div>
-          <div class="rk-foot"><span>Total ${fmtMes(mesRk)}: <b style="color:var(--black)">${fmtDinero(total)}</b></span>${ult ? `<span>Último archivo: ${esc(ult.archivo || '—')} · ${new Date(ult.actualizado).toLocaleDateString('es-MX')}</span>` : ''}</div>`
-          : `<div class="inv-empty" style="text-align:left">Sin ventas de ${fmtMes(mesRk)}. Sube un Excel o CSV con una columna <b>Tienda</b> y una columna <b>Venta</b> (opcional: <b>Fecha</b>, para repartir por mes). También sirve una columna por tienda.</div>`}`;
-        $('rkMes').onchange = e => { mesRk = e.target.value; ls.set('genesis_rk_mes', mesRk); pintarRanking(); pintar(); };
-        $('rkSubir').onclick = () => $('rkArchivo').click();
-        $('rkArchivo').onchange = async ev => {
-          const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
-          const msg = $('rkMsg'); msg.textContent = 'Leyendo archivo…';
-          try {
-            const r = await leerVentas(f, tiendas, mesRk);
-            const ms = [...new Set(r.ventas.map(v => v.mes))].sort();
-            if (!confirm(`Se encontraron ventas de ${new Set(r.ventas.map(v => v.tienda_id)).size} tienda(s) para ${ms.map(fmtMes).join(', ')}.\n${r.noRec.length ? 'No reconocidas (se ignoran): ' + r.noRec.slice(0, 8).join(', ') + '\n' : ''}Esto reemplaza las ventas guardadas de esas tiendas en ese periodo. ¿Guardar?`)) { msg.textContent = ''; return; }
-            msg.textContent = 'Guardando…';
-            await api('ventas_guardar', { ventas: r.ventas, archivo: f.name });
-            ventas = await api('ventas_listar').then(x => x.ventas || []);
-            if (!ms.includes(mesRk)) { mesRk = ms[ms.length - 1]; ls.set('genesis_rk_mes', mesRk); }
-            pintarRanking(); pintar();
-            $('rkMsg').textContent = `Ventas guardadas (${f.name}).${r.noRec.length ? ' No se reconocieron: ' + r.noRec.join(', ') + '.' : ''}`;
-          } catch (e) { msg.textContent = e.message || String(e); }
-        };
-      };
-
       const pintar = () => {
         // Escala común: la barra más alta de todas las tiendas mide 260 px
         const maxTotal = Math.max(1, ...tiendas.filter(t => t.inventario).map(t => { const x = invTotales(t.inventario); return Math.max(x.actual, x.ideal); }));
         const escala = 260 / maxTotal;
-        const rk = ranking(), posRk = new Map(rk.con.map((t, i) => [t.id, i + 1]));
-        const ordenadas = [...rk.con, ...rk.sin];
         const leyenda = Object.entries(INV_SEG).map(([k, s]) => `<span><i style="background:var(--inv-${k.replace('_', '-')})"></i>${s.label}</span>`).join('');
         const zona = $('invLeft');
         zona.innerHTML = `
@@ -1254,7 +1110,7 @@
           <div class="inv-matrix">
           ${tarjetaTotal()}
           <div class="inv-tree">
-            ${ordenadas.map(t => {
+            ${tiendas.map(t => {
               const inv = t.inventario;
               const barras = inv
                 ? `<div class="inv-bars">${barraInv(inv, INV_ACTUAL, escala, 'Inventario total', false, t.id)}${barraInv(inv, INV_IDEAL, escala, 'Inventario ideal', false, t.id)}</div>
@@ -1262,7 +1118,7 @@
                 : `<div class="inv-empty">Sin datos de inventario todavía.<br><button class="link" data-inv="${t.id}" style="margin-top:8px">Cargar en Configuración</button></div>`;
               return `<div class="inv-row">
                 <div class="inv-txt">
-                  <div class="inv-name">${posRk.has(t.id) ? `<span class="rk-badge" title="Lugar en ventas de ${fmtMes(mesRk)}">#${posRk.get(t.id)}</span>` : ''}${esc(t.nombre)}</div>
+                  <div class="inv-name">${esc(t.nombre)}</div>
                   ${(() => { const e = responsableDe(t, emps), nom = t.responsable || (e && e.nombre);
                     return nom ? `<div class="inv-resp">${avatar(nom, e && e.foto)}<div><div class="inv-resp-role">Responsable</div><div class="inv-resp-name">${esc(nom)}</div></div></div>` : ''; })()}
                   <div class="inv-meta">${inv ? `Corte: ${esc(fmtFechaLarga(t.inventario_fecha))}` : 'Sin corte de inventario'}</div>
@@ -1284,7 +1140,6 @@
         marcarSeleccion();
       };
 
-      pintarRanking();
       pintar();
     },
 
