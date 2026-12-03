@@ -162,6 +162,11 @@
   .cmp .sec td{background:var(--off);font-size:11px;font-weight:800;letter-spacing:1px;color:var(--gray)}
   .cmp .empty td{color:var(--gray);text-align:center;padding:22px 12px}
 
+  /* Pestañas de Configuración */
+  .cfg-tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid #e3e3e6;overflow-x:auto}
+  .cfg-tab{padding:10px 16px;border:0;border-bottom:3px solid transparent;background:transparent;font:inherit;font-size:13.5px;font-weight:700;color:#6b6b70;cursor:pointer;white-space:nowrap;margin-bottom:-1px}
+  .cfg-tab:hover{color:var(--black)}
+  .cfg-tab.active{color:var(--black);border-bottom-color:var(--black)}
   /* Configuración de tiendas */
   .add-row{display:flex;gap:8px;flex-wrap:wrap}
   .add-row input{flex:1;min-width:180px;padding:9px 12px;border:1px solid #d9d9dd;border-radius:8px;font:inherit;font-size:14px}
@@ -499,7 +504,6 @@
     { id:'personal', label:'Personal', icon:'users', children:[
       { id:'per-lista', label:'Lista de personal' },
       { id:'per-historial', label:'Historial y nómina' },
-      { id:'cat-empleados', label:'Empleados' },
     ]},
     { id:'logistica', label:'Logística', icon:'truck' },
     { id:'mayoreo', label:'Mayoreo', icon:'boxes' },
@@ -541,9 +545,11 @@
   let current = 'inicio';
   const openGroups = new Set();
 
-  function go(id){
+  let cfgTab = 'tiendas'; // pestaña abierta dentro de Configuración
+  function go(id, tab){
     const found = findItem(id); if (!found) return;
     current = id;
+    if (id === 'config' && tab) cfgTab = tab;
     if (found.parent) openGroups.add(found.parent.id);
     renderMenu($('navSearch').value);
     const ruta = found.parent ? `${found.parent.label} › ${found.item.label}` : found.item.label;
@@ -1131,7 +1137,7 @@
           </div>
           <div class="muted" style="margin-top:14px;font-size:12px"><b>Inventario total (todas las tiendas)</b> = la suma de las tiendas que ya tienen su inventario capturado. <b>Inventario ideal</b> = Stock normal + En camino + Falta comprar: lo que deberías tener con todo dentro de su máximo. Lo único que se compra es "Falta comprar". Las barras de las tiendas usan la misma escala entre sí para que se puedan comparar.</div>`;
 
-        zona.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => go('config')); // la carga la hace el administrador
+        zona.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => go('config', 'inventario')); // la carga la hace el administrador
         zona.querySelectorAll('.inv-seg[data-cat]').forEach(sg => {
           const abrir = () => abrirDetalle(sg.dataset.ref, sg.dataset.cat, tiendas);
           sg.onclick = abrir;
@@ -1210,7 +1216,21 @@
     },
 
     // Configuración: agregar / editar / quitar tiendas
-    async config(el){
+    config(el){
+      const TABS = [['tiendas','Tiendas'],['empleados','Empleados'],['inventario','Carga de inventario']];
+      if (!TABS.some(t => t[0] === cfgTab)) cfgTab = 'tiendas';
+      el.innerHTML = `<div class="cfg-tabs" role="tablist">${TABS.map(([k, l]) =>
+        `<button type="button" role="tab" class="cfg-tab${k === cfgTab ? ' active' : ''}" aria-selected="${k === cfgTab}" data-tab="${k}">${l}</button>`).join('')}</div>
+        <div id="cfgBody"></div>`;
+      el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { cfgTab = b.dataset.tab; VISTAS.config(el); });
+      const body = $('cfgBody');
+      if (cfgTab === 'empleados') return VISTAS['cat-empleados'](body);
+      if (cfgTab === 'inventario') { body.innerHTML = '<div class="panel" id="invCarga"></div>'; return panelCargaInventario($('invCarga')); }
+      return VISTAS['cfg-tiendas'](body);
+    },
+
+    // Configuración › Tiendas: agregar / editar / quitar tiendas
+    async 'cfg-tiendas'(el){
       const mapsUrl = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
       const embedUrl = q => 'https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&z=16&output=embed';
       el.innerHTML = `<div class="panel">
@@ -1234,8 +1254,7 @@
           </div>
         </form>
         <div id="tLista"></div>
-      </div>
-      <div class="panel" id="invCarga" style="margin-top:16px"></div>`;
+      </div>`;
 
       // Vista previa del mapa mientras escribes la dirección
       let timer;
@@ -1283,7 +1302,6 @@
           });
         } catch (e) { fail($('tLista'), e); }
       };
-      panelCargaInventario($('invCarga'));
       $('tiendaForm').onsubmit = async ev => {
         ev.preventDefault();
         $('tAdd').disabled = true; $('tMsg').textContent = '';
@@ -1439,8 +1457,8 @@
         const { semana, personal } = await api('personal_resumen');
         if (!personal.length) {
           el.innerHTML = `<div class="panel"><div class="panel-title">LISTA DE PERSONAL</div>
-            <div class="placeholder">Aún no hay personal registrado. Agrégalo en <button class="link" id="goCat">Personal › Empleados</button>.</div></div>`;
-          $('goCat').onclick = () => go('cat-empleados');
+            <div class="placeholder">Aún no hay personal registrado. Agrégalo en <button class="link" id="goCat">Configuración › Empleados</button>.</div></div>`;
+          $('goCat').onclick = () => go('config', 'empleados');
           return;
         }
         const parseWeekKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -1476,7 +1494,7 @@
             <div class="org-head"><div class="org-name">${esc(nombre)}</div><div class="org-count">${gente.length} persona${gente.length === 1 ? '' : 's'}</div></div>
             ${sinTienda ? '' : `<div class="org-boss">${jefes.length
               ? jefes.map(j => `<div style="width:100%;max-width:340px"><div class="org-role">Jefe de tienda</div>${tarjeta(j)}</div>`).join('')
-              : `<div class="per-card vacante"><div class="org-role">Jefe de tienda</div>Sin asignar. En <button class="link" data-link>Personal › Empleados</button> pon “Jefe de tienda” en el puesto de quien corresponda.</div>`}</div>
+              : `<div class="per-card vacante"><div class="org-role">Jefe de tienda</div>Sin asignar. En <button class="link" data-link>Configuración › Empleados</button> pon “Jefe de tienda” en el puesto de quien corresponda.</div>`}</div>
             ${equipo.length ? '<div class="org-link"></div>' : ''}`}
             ${equipo.length ? `<div class="${sinTienda ? '' : 'org-team'}">${sinTienda ? '' : '<div class="org-team-label">Equipo</div>'}<div class="per-grid">${equipo.map(tarjeta).join('')}</div></div>` : ''}
           </section>`;
@@ -1497,7 +1515,7 @@
             ${vis.map(matriz).join('')}
           </div>`;
           el.querySelectorAll('.org-tab').forEach(b => b.onclick = () => { elegida = b.dataset.t; ls.set('genesis_org_tienda', elegida); pintarMatrices(); });
-          el.querySelectorAll('[data-link]').forEach(b => b.onclick = () => go('cat-empleados'));
+          el.querySelectorAll('[data-link]').forEach(b => b.onclick = () => go('config', 'empleados'));
         };
         pintarMatrices();
       } catch (e) { fail(el, e); }
